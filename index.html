@@ -19,17 +19,17 @@
     .canvas-wrapper {
       position: relative;
       width: 100%;
-      max-width: 600px;
+      max-width: 760px;
       height: 100%;
-      max-height: 400px;
+      max-height: 500px;
       display: flex;
       justify-content: center;
       align-items: center;
     }
     canvas {
       background: #000000;
-      width: 600px;
-      height: 400px;
+      width: 760px;
+      height: 500px;
       max-width: 100%;
       max-height: 100%;
       touch-action: none;
@@ -79,7 +79,7 @@
 </head>
 <body>
   <div class="canvas-wrapper">
-    <canvas id="gameCanvas" width="600" height="400"></canvas>
+    <canvas id="gameCanvas" width="760" height="500"></canvas>
 
     <div id="menu">
       <!-- Main menu -->
@@ -123,8 +123,8 @@
       x: canvas.width / 2,
       y: canvas.height / 2,
       radius: 8,
-      speedX: 4,
-      speedY: 4,
+      speedX: 3.5,
+      speedY: 3.5,
       color: '#00ff00'
     };
 
@@ -588,8 +588,8 @@
     function resetBall() {
       ball.x = canvas.width / 2;
       ball.y = canvas.height / 2;
-      ball.speedX = (Math.random() > 0.5 ? 4 : -4) * (Math.random() * 0.5 + 0.8);
-      ball.speedY = (Math.random() * 8 - 4) * (Math.random() * 0.5 + 0.8);
+      ball.speedX = (Math.random() > 0.5 ? 3.5 : -3.5) * (Math.random() * 0.5 + 0.8);
+      ball.speedY = (Math.random() * 7 - 3.5) * (Math.random() * 0.5 + 0.8);
     }
 
     // ---------- Rendering ----------

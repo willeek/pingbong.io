@@ -28,7 +28,7 @@ Previously left used Arrow Left/Right; changed to W/S for two-player keyboard pl
 
 ## Tech
 - Pure HTML/CSS/JS, no build step or npm
-- Canvas: 600x400, responsive wrapper max 600x400
+- Canvas: 760x500, responsive wrapper max 760x500
 - Hosting: static; no build step
 
 ## Recent Changes

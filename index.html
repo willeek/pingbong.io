@@ -1,43 +1,4 @@
-<script type="text/javascript">
-        var gk_isXlsx = false;
-        var gk_xlsxFileLookup = {};
-        var gk_fileData = {};
-        function filledCell(cell) {
-          return cell !== '' && cell != null;
-        }
-        function loadFileData(filename) {
-        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
-            try {
-                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
-                var firstSheetName = workbook.SheetNames[0];
-                var worksheet = workbook.Sheets[firstSheetName];
-
-                // Convert sheet to JSON to filter blank rows
-                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
-                // Filter out blank rows (rows where all cells are empty, null, or undefined)
-                var filteredData = jsonData.filter(row => row.some(filledCell));
-
-                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
-                var headerRowIndex = filteredData.findIndex((row, index) =>
-                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
-                );
-                // Fallback
-                if (headerRowIndex === -1 || headerRowIndex > 25) {
-                  headerRowIndex = 0;
-                }
-
-                // Convert filtered JSON back to CSV
-                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
-                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
-                return csv;
-            } catch (e) {
-                console.error(e);
-                return "";
-            }
-        }
-        return gk_fileData[filename] || "";
-        }
-        </script><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -52,8 +13,11 @@
       height: 100vh;
       background: #000000;
       overflow: hidden;
+      font-family: Arial, sans-serif;
+      color: #00ff00;
     }
     .canvas-wrapper {
+      position: relative;
       width: 100%;
       max-width: 600px;
       height: 100%;
@@ -70,12 +34,86 @@
       max-height: 100%;
       touch-action: none;
     }
+    #menu {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.85);
+      text-align: center;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    #menu.hidden { display: none; }
+    #menu h1 { margin: 0 0 8px; font-size: 28px; font-weight: normal; }
+    #menu .panel { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    #menu .panel.hidden { display: none; }
+    #menu .row { display: flex; gap: 8px; }
+    #menu button, #menu input {
+      font: inherit;
+      font-size: 18px;
+      color: #00ff00;
+      background: #000000;
+      border: 2px solid #00ff00;
+      padding: 8px 16px;
+      min-width: 220px;
+      cursor: pointer;
+    }
+    #menu input {
+      min-width: 0;
+      width: 120px;
+      text-transform: uppercase;
+      text-align: center;
+      letter-spacing: 3px;
+      cursor: text;
+    }
+    #menu .row button { min-width: 0; }
+    #menu button:hover, #menu button:focus-visible { background: #003300; outline: none; }
+    #menu .small { font-size: 14px; opacity: 0.8; }
+    #menu .code { font-size: 36px; letter-spacing: 6px; }
+    #menu .error { color: #ff5555; font-size: 14px; min-height: 1em; }
   </style>
 </head>
 <body>
   <div class="canvas-wrapper">
     <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+    <div id="menu">
+      <!-- Main menu -->
+      <div class="panel" id="panelMain">
+        <h1>Penalty Shootout</h1>
+        <button id="btnLocal">Local 2 players</button>
+        <button id="btnHost">Create online game</button>
+        <div class="row">
+          <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
+          <button id="btnJoin">Join</button>
+        </div>
+        <div class="error" id="mainError"></div>
+        <div class="small" id="scoreLine"></div>
+        <div class="small">Local: Enter to start, W/S and arrow keys</div>
+      </div>
+
+      <!-- Host waiting for opponent -->
+      <div class="panel hidden" id="panelHost">
+        <div>Your game code</div>
+        <div class="code" id="hostCode">-----</div>
+        <button id="btnCopy">Copy invite link</button>
+        <div class="small" id="hostStatus">Connecting...</div>
+        <button id="btnCancelHost">Cancel</button>
+      </div>
+
+      <!-- Guest connecting -->
+      <div class="panel hidden" id="panelJoin">
+        <div id="joinStatus">Joining...</div>
+        <button id="btnCancelJoin">Cancel</button>
+      </div>
+    </div>
   </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <script>
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -150,17 +188,282 @@
     }
 
     // Game state
+    // mode: 'menu' | 'local' | 'host' | 'guest'
+    // host plays the left keeper and runs the ball; guest plays the right keeper
+    let mode = 'menu';
     let gameStarted = false;
     const keys = { w: false, s: false, ArrowUp: false, ArrowDown: false, Enter: false };
     const touchControls = { leftUp: false, leftDown: false, rightUp: false, rightDown: false };
 
-    // Keyboard controls
+    function isOnline() {
+      return mode === 'host' || mode === 'guest';
+    }
+
+    // ---------- Menu ----------
+    const menu = document.getElementById('menu');
+    const panels = {
+      main: document.getElementById('panelMain'),
+      host: document.getElementById('panelHost'),
+      join: document.getElementById('panelJoin')
+    };
+    const mainError = document.getElementById('mainError');
+    const joinCodeInput = document.getElementById('joinCode');
+
+    function showPanel(name) {
+      menu.classList.remove('hidden');
+      for (const key in panels) panels[key].classList.toggle('hidden', key !== name);
+      if (name === 'main') {
+        document.getElementById('scoreLine').textContent =
+          (goalkeeper1.score || goalkeeper2.score) ? `Left: ${goalkeeper1.score} Right: ${goalkeeper2.score}` : '';
+      }
+    }
+
+    function hideMenu() {
+      menu.classList.add('hidden');
+    }
+
+    function resetMatch() {
+      goalkeeper1.score = 0;
+      goalkeeper2.score = 0;
+      goalkeeper1.y = canvas.height / 2 - 60;
+      goalkeeper2.y = canvas.height / 2 - 60;
+      particles = [];
+      resetBall();
+    }
+
+    function startLocal() {
+      if (mode !== 'menu') return;
+      mode = 'local';
+      gameStarted = true;
+      audioCtx.resume();
+      hideMenu();
+    }
+
+    function backToMenu(errorText) {
+      leaveOnline();
+      mode = 'menu';
+      gameStarted = false;
+      mainError.textContent = errorText || '';
+      showPanel('main');
+    }
+
+    document.getElementById('btnLocal').addEventListener('click', startLocal);
+    document.getElementById('btnHost').addEventListener('click', () => hostGame());
+    document.getElementById('btnJoin').addEventListener('click', () => joinGame(joinCodeInput.value));
+    joinCodeInput.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // typing a code must not move paddles or start a local game
+      if (e.key === 'Enter') joinGame(joinCodeInput.value);
+    });
+    document.getElementById('btnCancelHost').addEventListener('click', () => backToMenu());
+    document.getElementById('btnCancelJoin').addEventListener('click', () => backToMenu());
+    document.getElementById('btnCopy').addEventListener('click', async () => {
+      const btn = document.getElementById('btnCopy');
+      try {
+        await navigator.clipboard.writeText(inviteLink());
+        btn.textContent = 'Link copied!';
+      } catch (err) {
+        btn.textContent = inviteLink();
+      }
+      setTimeout(() => { btn.textContent = 'Copy invite link'; }, 2000);
+    });
+
+    // ---------- Online play (WebRTC via PeerJS) ----------
+    const PEER_PREFIX = 'pingbong-io-';
+    const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let peer = null;
+    let conn = null;
+    let roomCode = '';
+    let remoteUp = false;     // guest's last known input, used by host
+    let remoteDown = false;
+    let lastSentInput = '';
+    let pendingEvents = [];   // particle bursts / sounds the host forwards to the guest
+    let lastHeard = 0;        // when we last got a message from the other player
+    let lastPing = 0;
+    let joinTimer = null;
+    const TIMEOUT_MS = 4000;
+
+    function peerOptions() {
+      // ?peerhost=localhost:9000 lets you point at your own PeerJS server for testing
+      const custom = new URLSearchParams(location.search).get('peerhost');
+      if (!custom) return { debug: 0 };
+      const [host, port] = custom.split(':');
+      return { host, port: Number(port) || 443, path: '/', secure: location.protocol === 'https:', debug: 0 };
+    }
+
+    function randomCode() {
+      let code = '';
+      for (let i = 0; i < 5; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+      return code;
+    }
+
+    function inviteLink() {
+      const url = new URL(location.href);
+      url.search = '';
+      const peerhost = new URLSearchParams(location.search).get('peerhost');
+      if (peerhost) url.searchParams.set('peerhost', peerhost);
+      url.searchParams.set('join', roomCode);
+      return url.toString();
+    }
+
+    function leaveOnline() {
+      if (conn) { try { conn.close(); } catch (e) {} }
+      if (peer) { try { peer.destroy(); } catch (e) {} }
+      conn = null;
+      peer = null;
+      remoteUp = remoteDown = false;
+      lastSentInput = '';
+      clearTimeout(joinTimer);
+      pendingEvents = [];
+    }
+
+    function peerAvailable() {
+      if (typeof Peer === 'undefined') {
+        mainError.textContent = 'Online play could not load. Check your connection.';
+        return false;
+      }
+      return true;
+    }
+
+    function hostGame(attempt = 0) {
+      if (mode !== 'menu' || !peerAvailable()) return;
+      mainError.textContent = '';
+      roomCode = randomCode();
+      document.getElementById('hostCode').textContent = roomCode;
+      document.getElementById('hostStatus').textContent = 'Connecting...';
+      showPanel('host');
+
+      peer = new Peer(PEER_PREFIX + roomCode, peerOptions());
+      peer.on('open', () => {
+        document.getElementById('hostStatus').textContent = 'Waiting for opponent...';
+      });
+      peer.on('connection', (incoming) => {
+        if (conn) { incoming.on('open', () => incoming.close()); return; } // room is full
+        conn = incoming;
+        conn.on('open', () => {
+          lastHeard = performance.now();
+          mode = 'host';
+          resetMatch();
+          gameStarted = true;
+          audioCtx.resume();
+          hideMenu();
+          conn.send({ t: 'start' });
+        });
+        conn.on('data', onHostData);
+        conn.on('close', () => { if (isOnline()) backToMenu('Opponent left the game.'); });
+      });
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id' && attempt < 3) {
+          leaveOnline();
+          hostGame(attempt + 1); // code clash, try another
+          return;
+        }
+        backToMenu('Could not create game (' + err.type + ').');
+      });
+      peer.on('disconnected', () => {
+        // Lost the signalling server; an active game keeps running peer-to-peer.
+        if (!conn && peer) peer.reconnect();
+      });
+    }
+
+    function joinGame(rawCode) {
+      if (mode !== 'menu' || !peerAvailable()) return;
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(code)) {
+        mainError.textContent = 'Enter the 5-letter game code.';
+        return;
+      }
+      mainError.textContent = '';
+      roomCode = code;
+      document.getElementById('joinStatus').textContent = 'Joining game ' + code + '...';
+      showPanel('join');
+
+      peer = new Peer(undefined, peerOptions());
+      joinTimer = setTimeout(() => {
+        if (mode === 'menu' && peer) backToMenu('No game found with code ' + code + '.');
+      }, 10000);
+      peer.on('open', () => {
+        conn = peer.connect(PEER_PREFIX + code, { reliable: false, serialization: 'json' });
+        conn.on('data', onGuestData);
+        conn.on('close', () => { if (isOnline()) backToMenu('Host left the game.'); });
+      });
+      peer.on('error', (err) => {
+        backToMenu(err.type === 'peer-unavailable'
+          ? 'No game found with code ' + code + '.'
+          : 'Could not join game (' + err.type + ').');
+      });
+    }
+
+    // Host receives the guest's controls
+    function onHostData(msg) {
+      lastHeard = performance.now();
+      if (msg && msg.t === 'in') {
+        remoteUp = !!msg.u;
+        remoteDown = !!msg.d;
+      }
+    }
+
+    // Guest receives game state from the host
+    function onGuestData(msg) {
+      if (!msg) return;
+      lastHeard = performance.now();
+      if (msg.t === 'start') {
+        clearTimeout(joinTimer);
+        mode = 'guest';
+        resetMatch();
+        gameStarted = true;
+        audioCtx.resume();
+        hideMenu();
+        return;
+      }
+      if (msg.t === 's' && mode === 'guest') {
+        ball.x = msg.b[0];
+        ball.y = msg.b[1];
+        goalkeeper1.y = msg.p[0];
+        goalkeeper2.y = msg.p[1];
+        goalkeeper1.score = msg.sc[0];
+        goalkeeper2.score = msg.sc[1];
+        for (const ev of msg.e) {
+          if (ev[0] === 'p') createParticles(ev[1], ev[2], ev[3]);
+          else if (ev[0] === 'snd') playScoreSound();
+        }
+      }
+    }
+
+    function sendHostState() {
+      if (!conn || !conn.open) return;
+      conn.send({
+        t: 's',
+        b: [Math.round(ball.x * 10) / 10, Math.round(ball.y * 10) / 10],
+        p: [goalkeeper1.y, goalkeeper2.y],
+        sc: [goalkeeper1.score, goalkeeper2.score],
+        e: pendingEvents
+      });
+      pendingEvents = [];
+    }
+
+    function sendGuestInput(up, down) {
+      const key = (up ? 'u' : '') + (down ? 'd' : '');
+      if (!conn || !conn.open) return;
+      const now = performance.now();
+      if (key === lastSentInput && now - lastPing < 500) return; // resend every 0.5s as a heartbeat
+      lastSentInput = key;
+      lastPing = now;
+      conn.send({ t: 'in', u: up, d: down });
+    }
+
+    // Auto-join from an invite link (?join=CODE)
+    const joinParam = new URLSearchParams(location.search).get('join');
+    if (joinParam) {
+      joinCodeInput.value = joinParam.toUpperCase();
+      window.addEventListener('load', () => joinGame(joinParam));
+    }
+
+    // ---------- Input ----------
     document.addEventListener('keydown', (e) => {
       const key = e.key === 'Enter' ? 'Enter' : (e.key === 'ArrowUp' || e.key === 'ArrowDown') ? e.key : e.key.toLowerCase();
       if (key in keys) keys[key] = true;
-      if (e.key === 'Enter' && !gameStarted) {
-        gameStarted = true;
-        audioCtx.resume(); // Ensure audio context is active
+      if (e.key === 'Enter' && mode === 'menu' && !panels.main.classList.contains('hidden')) {
+        startLocal();
       }
     });
     document.addEventListener('keyup', (e) => {
@@ -168,18 +471,12 @@
       if (key in keys) keys[key] = false;
     });
 
-    // Touch controls
-    canvas.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (!gameStarted) {
-        gameStarted = true;
-        audioCtx.resume();
-        return;
-      }
+    function readTouches(e) {
+      touchControls.leftUp = touchControls.leftDown = touchControls.rightUp = touchControls.rightDown = false;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
       for (let touch of e.touches) {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
         const x = (touch.clientX - rect.left) * scaleX;
         const y = (touch.clientY - rect.top) * scaleY;
         if (x < canvas.width / 2) {
@@ -190,39 +487,52 @@
           touchControls.rightDown = y >= canvas.height / 2;
         }
       }
-    });
-    canvas.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      touchControls.leftUp = touchControls.leftDown = touchControls.rightUp = touchControls.rightDown = false;
-      for (let touch of e.touches) {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        const x = (touch.clientX - rect.left) * scaleX;
-        const y = (touch.clientY - rect.top) * scaleY;
-        if (x < canvas.width / 2) {
-          touchControls.leftUp = y < canvas.height / 2;
-          touchControls.leftDown = y >= canvas.height / 2;
-        } else {
-          touchControls.rightUp = y < canvas.height / 2;
-          touchControls.rightDown = y >= canvas.height / 2;
-        }
-      }
-    });
-    canvas.addEventListener('touchend', (e) => {
-      e.preventDefault();
-      touchControls.leftUp = touchControls.leftDown = touchControls.rightUp = touchControls.rightDown = false;
-    });
+    }
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); readTouches(e); });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); readTouches(e); });
+    canvas.addEventListener('touchend', (e) => { e.preventDefault(); readTouches(e); });
 
-    // Game logic
+    // Online, either keyboard scheme and either side of the screen move your own keeper
+    function myInput() {
+      return {
+        up: keys.w || keys.ArrowUp || touchControls.leftUp || touchControls.rightUp,
+        down: keys.s || keys.ArrowDown || touchControls.leftDown || touchControls.rightDown
+      };
+    }
+
+    function moveKeeper(keeper, up, down) {
+      if (up && keeper.y > 0) keeper.y -= keeper.speed;
+      if (down && keeper.y < canvas.height - keeper.height) keeper.y += keeper.speed;
+    }
+
+    // ---------- Game logic ----------
     function update() {
       if (!gameStarted) return;
 
-      // Move goalkeepers (keyboard or touch)
-      if ((keys.w || touchControls.leftUp) && goalkeeper1.y > 0) goalkeeper1.y -= goalkeeper1.speed;
-      if ((keys.s || touchControls.leftDown) && goalkeeper1.y < canvas.height - goalkeeper1.height) goalkeeper1.y += goalkeeper1.speed;
-      if ((keys.ArrowUp || touchControls.rightUp) && goalkeeper2.y > 0) goalkeeper2.y -= goalkeeper2.speed;
-      if ((keys.ArrowDown || touchControls.rightDown) && goalkeeper2.y < canvas.height - goalkeeper2.height) goalkeeper2.y += goalkeeper2.speed;
+      // A closed browser tab can take a while to be noticed, so also watch for silence
+      if (isOnline() && performance.now() - lastHeard > TIMEOUT_MS) {
+        backToMenu(mode === 'host' ? 'Opponent left the game.' : 'Host left the game.');
+        return;
+      }
+
+      if (mode === 'guest') {
+        // The host runs the ball; we only send our controls and animate particles.
+        const input = myInput();
+        sendGuestInput(input.up, input.down);
+        particles = particles.filter(p => p.life > 0);
+        particles.forEach(p => p.update());
+        return;
+      }
+
+      // Move goalkeepers
+      if (mode === 'host') {
+        const input = myInput();
+        moveKeeper(goalkeeper1, input.up, input.down);
+        moveKeeper(goalkeeper2, remoteUp, remoteDown);
+      } else {
+        moveKeeper(goalkeeper1, keys.w || touchControls.leftUp, keys.s || touchControls.leftDown);
+        moveKeeper(goalkeeper2, keys.ArrowUp || touchControls.rightUp, keys.ArrowDown || touchControls.rightDown);
+      }
 
       // Move ball
       ball.x += ball.speedX;
@@ -248,23 +558,31 @@
       // Score points
       if (ball.x < 0) {
         goalkeeper2.score++;
-        playScoreSound();
+        scoreSound();
         resetBall();
       } else if (ball.x > canvas.width) {
         goalkeeper1.score++;
-        playScoreSound();
+        scoreSound();
         resetBall();
       }
 
       // Update particles
       particles = particles.filter(p => p.life > 0);
       particles.forEach(p => p.update());
+
+      if (mode === 'host') sendHostState();
+    }
+
+    function scoreSound() {
+      playScoreSound();
+      if (mode === 'host') pendingEvents.push(['snd']);
     }
 
     function createParticles(x, y, count) {
       for (let i = 0; i < count; i++) {
         particles.push(new Particle(x, y));
       }
+      if (mode === 'host') pendingEvents.push(['p', Math.round(x), Math.round(y), count]);
     }
 
     function resetBall() {
@@ -274,21 +592,13 @@
       ball.speedY = (Math.random() * 8 - 4) * (Math.random() * 0.5 + 0.8);
     }
 
-    // Rendering
+    // ---------- Rendering ----------
     function draw() {
       // Clear canvas
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      if (!gameStarted) {
-        // Start screen
-        ctx.font = '24px Arial';
-        ctx.fillStyle = '#00ff00';
-        ctx.textAlign = 'center';
-        ctx.fillText('Tap or Press Enter to Start', canvas.width / 2, canvas.height / 2);
-        ctx.fillText(`Left: ${goalkeeper1.score} Right: ${goalkeeper2.score}`, canvas.width / 2, canvas.height / 2 + 40);
-        return;
-      }
+      if (!gameStarted) return; // the menu overlay covers the canvas
 
       // Draw center line
       ctx.beginPath();
@@ -327,9 +637,9 @@
       ctx.font = '20px Arial';
       ctx.fillStyle = '#00ff00';
       ctx.textAlign = 'left';
-      ctx.fillText(`Left: ${goalkeeper1.score}`, 20, 30);
+      ctx.fillText(`${mode === 'host' ? 'You' : mode === 'guest' ? 'Opponent' : 'Left'}: ${goalkeeper1.score}`, 20, 30);
       ctx.textAlign = 'right';
-      ctx.fillText(`Right: ${goalkeeper2.score}`, canvas.width - 20, 30);
+      ctx.fillText(`${mode === 'guest' ? 'You' : mode === 'host' ? 'Opponent' : 'Right'}: ${goalkeeper2.score}`, canvas.width - 20, 30);
     }
 
     // Game loop
@@ -340,6 +650,7 @@
     }
 
     // Start game
+    showPanel('main');
     gameLoop();
   </script>
 </body>

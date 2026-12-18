@@ -75,6 +75,82 @@
     #menu .small { font-size: 14px; opacity: 0.8; }
     #menu .code { font-size: 36px; letter-spacing: 6px; }
     #menu .error { color: #ff5555; font-size: 14px; min-height: 1em; }
+    .hidden { display: none !important; }
+    #menu { overflow-y: auto; }
+    #menu .panel.wide { width: 100%; max-width: 720px; max-height: 100%; }
+    #menu button.mini {
+      min-width: 0;
+      font-size: 13px;
+      padding: 3px 8px;
+      border-width: 1px;
+    }
+    #menu button.on { background: #00ff00; color: #000000; }
+    #menu button:disabled { opacity: 0.4; cursor: default; background: #000000; }
+    .coins { color: #ffd700; font-size: 20px; }
+    .coins::before { content: '\25CF '; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 8px;
+      width: 100%;
+      max-height: 330px;
+      overflow-y: auto;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .card {
+      border: 2px solid #333333;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      background: #050505;
+    }
+    .card canvas { width: 64px; height: 64px; background: #000000; }
+    .card .name { min-height: 2.3em; display: flex; align-items: center; text-align: center; line-height: 1.1; }
+    .card .btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+    .rarity { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+    .disclaimer { font-size: 12px; opacity: 0.65; }
+    .crates { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .crate {
+      border: 2px solid; padding: 8px; width: 200px; display: flex; flex-direction: column;
+      align-items: center; gap: 6px; font-size: 13px; background: #050505;
+    }
+    .crate .title { font-size: 17px; }
+    .crate .odds { font-size: 11px; line-height: 1.4; text-align: left; width: 100%; }
+    .reel-window {
+      position: relative; width: 100%; max-width: 680px; height: 120px; overflow: hidden;
+      border: 2px solid #00ff00; background: #020202;
+    }
+    .reel-window::after {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px;
+      background: #ffd700; box-shadow: 0 0 8px #ffd700;
+    }
+    .reel { position: absolute; top: 6px; left: 0; display: flex; gap: 6px; will-change: transform; }
+    .reel .card { width: 96px; box-sizing: border-box; flex: none; padding: 4px 2px; }
+    .reel .card canvas { width: 56px; height: 56px; }
+    .result { font-size: 20px; min-height: 1.3em; }
+    .bet-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    #menu input.bet { width: 100px; letter-spacing: 0; text-transform: none; }
+    .coin3d {
+      width: 110px; height: 110px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 44px; color: #000000; background: radial-gradient(circle at 35% 35%, #fff3a0, #ffd700 45%, #b8860b);
+      box-shadow: 0 0 18px rgba(255, 215, 0, 0.5);
+    }
+    .coin3d.spin { animation: flip 0.25s linear infinite; }
+    @keyframes flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.05); } 100% { transform: scaleX(1); } }
+    .slots { display: flex; gap: 8px; }
+    .slot {
+      width: 86px; height: 86px; border: 2px solid #ffd700; display: flex; align-items: center;
+      justify-content: center; font-size: 50px; background: #050505;
+    }
+    .paytable { font-size: 12px; opacity: 0.8; }
+    .win { color: #ffd700; }
+    .lose { color: #ff5555; }
   </style>
 </head>
 <body>
@@ -92,8 +168,81 @@
           <button id="btnJoin">Join</button>
         </div>
         <div class="error" id="mainError"></div>
+        <div class="coins" id="mainCoins">0</div>
+        <div class="row">
+          <button id="btnShop" class="mini">Skins</button>
+          <button id="btnCrates" class="mini">Crates</button>
+          <button id="btnCasino" class="mini">Casino</button>
+          <button id="btnDaily" class="mini">Daily bonus</button>
+        </div>
         <div class="small" id="scoreLine"></div>
-        <div class="small">Local: Enter to start, W/S and arrow keys</div>
+        <div class="small">Local: Enter to start, W/S and arrow keys, Esc for menu. Saves and goals earn coins.</div>
+      </div>
+
+      <!-- Skin shop / locker -->
+      <div class="panel wide hidden" id="panelShop">
+        <div class="topbar">
+          <button class="mini" data-back>Back</button>
+          <div>Skins <span class="small" id="shopCount"></span></div>
+          <div class="coins" data-coins>0</div>
+        </div>
+        <div class="tabs" id="shopTabs">
+          <button class="mini on" data-tab="paddle">Paddles</button>
+          <button class="mini" data-tab="ball">Balls</button>
+          <button class="mini" data-filter="all">All</button>
+          <button class="mini" data-filter="owned">Owned</button>
+          <button class="mini" data-filter="locked">Locked</button>
+        </div>
+        <div class="grid" id="shopGrid"></div>
+        <div class="small">P1 is you (left locally, your paddle online). P2 is the right player in local games.</div>
+      </div>
+
+      <!-- Crates -->
+      <div class="panel wide hidden" id="panelCrates">
+        <div class="topbar">
+          <button class="mini" data-back>Back</button>
+          <div>Crates</div>
+          <div class="coins" data-coins>0</div>
+        </div>
+        <div class="crates" id="crateList"></div>
+        <div class="reel-window hidden" id="reelWindow"><div class="reel" id="reel"></div></div>
+        <div class="result" id="crateResult"></div>
+        <div class="disclaimer">Fake coins only. Nothing here costs or pays real money.</div>
+      </div>
+
+      <!-- Casino -->
+      <div class="panel wide hidden" id="panelCasino">
+        <div class="topbar">
+          <button class="mini" data-back>Back</button>
+          <div>Casino</div>
+          <div class="coins" data-coins>0</div>
+        </div>
+        <div class="tabs">
+          <button class="mini on" data-game="flip">Coin flip</button>
+          <button class="mini" data-game="slots">Slots</button>
+        </div>
+        <div class="bet-row">
+          Bet <input class="bet" id="betInput" type="number" min="1" value="10">
+          <button class="mini" data-bet="10">10</button>
+          <button class="mini" data-bet="50">50</button>
+          <button class="mini" data-bet="100">100</button>
+          <button class="mini" data-bet="half">Half</button>
+          <button class="mini" data-bet="all">All in</button>
+        </div>
+        <div class="panel" id="gameFlip">
+          <div class="coin3d" id="coin">H</div>
+          <div class="row">
+            <button class="mini" id="btnHeads">Heads (x2)</button>
+            <button class="mini" id="btnTails">Tails (x2)</button>
+          </div>
+        </div>
+        <div class="panel hidden" id="gameSlots">
+          <div class="slots"><div class="slot">7</div><div class="slot">7</div><div class="slot">7</div></div>
+          <button class="mini" id="btnSpin">Spin</button>
+          <div class="paytable" id="paytable"></div>
+        </div>
+        <div class="result" id="casinoResult"></div>
+        <div class="disclaimer">Fake coins only. Nothing here costs or pays real money.</div>
       </div>
 
       <!-- Host waiting for opponent -->
@@ -151,13 +300,13 @@
     // Particle effects
     let particles = [];
     class Particle {
-      constructor(x, y) {
+      constructor(x, y, color) {
         this.x = x;
         this.y = y;
         this.size = Math.random() * 4 + 1;
         this.speedX = (Math.random() * 2 - 1) * 1.5;
         this.speedY = (Math.random() * 2 - 1) * 1.5;
-        this.color = '#00ff00';
+        this.color = color || '#00ff00';
         this.life = 20;
       }
       update() {
@@ -204,7 +353,10 @@
     const panels = {
       main: document.getElementById('panelMain'),
       host: document.getElementById('panelHost'),
-      join: document.getElementById('panelJoin')
+      join: document.getElementById('panelJoin'),
+      shop: document.getElementById('panelShop'),
+      crates: document.getElementById('panelCrates'),
+      casino: document.getElementById('panelCasino')
     };
     const mainError = document.getElementById('mainError');
     const joinCodeInput = document.getElementById('joinCode');
@@ -216,6 +368,10 @@
         document.getElementById('scoreLine').textContent =
           (goalkeeper1.score || goalkeeper2.score) ? `Left: ${goalkeeper1.score} Right: ${goalkeeper2.score}` : '';
       }
+      if (name === 'shop') renderShop();
+      if (name === 'crates') renderCrates();
+      if (name === 'casino') setBet(betInput.value);
+      refreshCoins();
     }
 
     function hideMenu() {
@@ -234,6 +390,7 @@
     function startLocal() {
       if (mode !== 'menu') return;
       mode = 'local';
+      setMatchSkins();
       gameStarted = true;
       audioCtx.resume();
       hideMenu();
@@ -278,6 +435,7 @@
     let lastSentInput = '';
     let pendingEvents = [];   // particle bursts / sounds the host forwards to the guest
     let lastHeard = 0;        // when we last got a message from the other player
+    let remoteSkins = {};     // the other player's equipped skins
     let lastPing = 0;
     let joinTimer = null;
     const TIMEOUT_MS = 4000;
@@ -339,14 +497,16 @@
       peer.on('connection', (incoming) => {
         if (conn) { incoming.on('open', () => incoming.close()); return; } // room is full
         conn = incoming;
+        remoteSkins = {};
         conn.on('open', () => {
           lastHeard = performance.now();
           mode = 'host';
+          setMatchSkins(remoteSkins);
           resetMatch();
           gameStarted = true;
           audioCtx.resume();
           hideMenu();
-          conn.send({ t: 'start' });
+          conn.send({ t: 'start', sk: { p: save.eq.p1, b: save.eq.ball } });
         });
         conn.on('data', onHostData);
         conn.on('close', () => { if (isOnline()) backToMenu('Opponent left the game.'); });
@@ -384,6 +544,7 @@
       peer.on('open', () => {
         conn = peer.connect(PEER_PREFIX + code, { reliable: false, serialization: 'json' });
         conn.on('data', onGuestData);
+        conn.on('open', () => conn.send({ t: 'hello', sk: { p: save.eq.p1 } }));
         conn.on('close', () => { if (isOnline()) backToMenu('Host left the game.'); });
       });
       peer.on('error', (err) => {
@@ -396,6 +557,10 @@
     // Host receives the guest's controls
     function onHostData(msg) {
       lastHeard = performance.now();
+      if (msg && msg.t === 'hello' && msg.sk) {
+        remoteSkins = { p: String(msg.sk.p) };
+        if (mode === 'host') setMatchSkins(remoteSkins);
+      }
       if (msg && msg.t === 'in') {
         remoteUp = !!msg.u;
         remoteDown = !!msg.d;
@@ -409,6 +574,7 @@
       if (msg.t === 'start') {
         clearTimeout(joinTimer);
         mode = 'guest';
+        setMatchSkins(msg.sk ? { p: String(msg.sk.p), b: String(msg.sk.b) } : {});
         resetMatch();
         gameStarted = true;
         audioCtx.resume();
@@ -420,11 +586,13 @@
         ball.y = msg.b[1];
         goalkeeper1.y = msg.p[0];
         goalkeeper2.y = msg.p[1];
+        if (msg.sc[1] > goalkeeper2.score) earn(5, canvas.width * 0.75, canvas.height / 2);
         goalkeeper1.score = msg.sc[0];
         goalkeeper2.score = msg.sc[1];
         for (const ev of msg.e) {
           if (ev[0] === 'p') createParticles(ev[1], ev[2], ev[3]);
           else if (ev[0] === 'snd') playScoreSound();
+          else if (ev[0] === 'h' && ev[1] === 2) earn(1, ev[2], ev[3]);
         }
       }
     }
@@ -458,10 +626,755 @@
       window.addEventListener('load', () => joinGame(joinParam));
     }
 
+    // ---------- Coins, skins, crates and casino (fake coins only) ----------
+    const SAVE_KEY = 'pingbong-save-v1';
+    const RARITIES = {
+      common:    { name: 'Common',    color: '#b0b0b0', price: 60,   refund: 20 },
+      uncommon:  { name: 'Uncommon',  color: '#5cff7a', price: 150,  refund: 50 },
+      rare:      { name: 'Rare',      color: '#3fa9ff', price: 350,  refund: 120 },
+      epic:      { name: 'Epic',      color: '#c05cff', price: 800,  refund: 300 },
+      legendary: { name: 'Legendary', color: '#ffb000', price: 1800, refund: 700 },
+      mythic:    { name: 'Mythic',    color: '#ff3c6e', price: 0,    refund: 2000 } // crate only
+    };
+    const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+
+    // style kinds: solid, grad, rainbow, stripes, checker, pulse, fire, ice, metal, galaxy, neon, rain, plasma, glitch, emoji
+    const SKINS = [];
+    function skin(type, id, name, rarity, style, accent) {
+      SKINS.push({ type, id: type[0] + ':' + id, name, rarity, style, accent: accent || (style.c && style.c[0]) || '#00ff00' });
+    }
+    // Paddles
+    [['classic', 'Classic Green', '#00ff00'], ['white', 'Snow', '#ffffff'], ['red', 'Cherry', '#ff3b3b'],
+     ['blue', 'Cobalt', '#3b7bff'], ['yellow', 'Banana', '#ffe23b'], ['orange', 'Tangerine', '#ff9a1f'],
+     ['pink', 'Flamingo', '#ff6ec7'], ['cyan', 'Aqua', '#00e5ff'], ['purple', 'Violet', '#a45cff'],
+     ['grey', 'Concrete', '#9a9a9a']]
+      .forEach(([id, name, c]) => skin('paddle', id, name, 'common', { kind: 'solid', c: [c] }));
+    [['sunset', 'Sunset', ['#ff5f6d', '#ffc371']], ['ocean', 'Ocean', ['#2193b0', '#6dd5ed']],
+     ['limesoda', 'Lime Soda', ['#a8ff78', '#78ffd6']], ['grape', 'Grape', ['#8e2de2', '#4a00e0']],
+     ['peach', 'Peach', ['#ffb199', '#ff0844']], ['mintchoc', 'Mint Choc', ['#3eecac', '#5b3a29']],
+     ['toxic', 'Toxic Waste', ['#c6ff00', '#00b300']], ['bubblegum', 'Bubblegum', ['#ff9de2', '#8ee7ff']]]
+      .forEach(([id, name, c]) => skin('paddle', id, name, 'uncommon', { kind: 'grad', c }));
+    skin('paddle', 'candycane', 'Candy Cane', 'rare', { kind: 'stripes', c: ['#ffffff', '#ff2a2a'] });
+    skin('paddle', 'bee', 'Busy Bee', 'rare', { kind: 'stripes', c: ['#ffd000', '#111111'] });
+    skin('paddle', 'police', 'Sirens', 'rare', { kind: 'stripes', c: ['#1e4dff', '#ff2a2a'] });
+    skin('paddle', 'zebra', 'Zebra', 'rare', { kind: 'stripes', c: ['#ffffff', '#000000'] }, '#ffffff');
+    skin('paddle', 'checkmate', 'Checkmate', 'rare', { kind: 'checker', c: ['#ffffff', '#111111'] }, '#ffffff');
+    skin('paddle', 'racing', 'Finish Line', 'rare', { kind: 'checker', c: ['#ff2a2a', '#ffffff'] });
+    skin('paddle', 'heartbeat', 'Heartbeat', 'rare', { kind: 'pulse', c: ['#ff2a55', '#550011'] });
+    skin('paddle', 'lavalamp', 'Lava Lamp', 'rare', { kind: 'pulse', c: ['#ff00aa', '#ffaa00'] });
+    skin('paddle', 'inferno', 'Inferno', 'epic', { kind: 'fire' }, '#ff7700');
+    skin('paddle', 'frostbite', 'Frostbite', 'epic', { kind: 'ice' }, '#bff4ff');
+    skin('paddle', 'neonpink', 'Neon Pink', 'epic', { kind: 'neon', c: ['#ff2bd6'] });
+    skin('paddle', 'neonblue', 'Neon Blue', 'epic', { kind: 'neon', c: ['#2bd9ff'] });
+    skin('paddle', 'plasma', 'Plasma', 'epic', { kind: 'plasma', hue: 280 }, '#d04cff');
+    skin('paddle', 'matrix', 'The Matrix', 'epic', { kind: 'rain', c: ['#00ff66'] });
+    skin('paddle', 'radioactive', 'Radioactive', 'epic', { kind: 'solid', c: ['#b6ff00'], glow: true });
+    skin('paddle', 'electric', 'High Voltage', 'epic', { kind: 'stripes', c: ['#fff200', '#1b1b1b'], glow: true });
+    skin('paddle', 'rainbow', 'Rainbow', 'legendary', { kind: 'rainbow' }, '#ff00ff');
+    skin('paddle', 'gold', 'Solid Gold', 'legendary', { kind: 'metal', c: ['#7a5a00', '#ffd700', '#fff3a0', '#b8860b'] }, '#ffd700');
+    skin('paddle', 'chrome', 'Chrome', 'legendary', { kind: 'metal', c: ['#555555', '#eeeeee', '#ffffff', '#888888'] }, '#eeeeee');
+    skin('paddle', 'diamond', 'Diamond', 'legendary', { kind: 'metal', c: ['#5fc8ff', '#dff6ff', '#ffffff', '#7fd8ff'] }, '#bff0ff');
+    skin('paddle', 'galaxy', 'Galaxy', 'legendary', { kind: 'galaxy', c: ['#1a0033', '#3b0a7a', '#0a1a5c'] }, '#a070ff');
+    skin('paddle', 'aurora', 'Aurora', 'legendary', { kind: 'plasma', hue: 140 }, '#40ffb0');
+    skin('paddle', 'void', 'The Void', 'mythic', { kind: 'galaxy', c: ['#000000', '#12002a', '#000000'], glow: true, glowColor: '#8a2bff' }, '#8a2bff');
+    skin('paddle', 'prism', 'Prism', 'mythic', { kind: 'rainbow', glow: true, glowColor: '#ffffff' }, '#ffffff');
+    skin('paddle', 'pingking', 'Ping King', 'mythic', { kind: 'metal', c: ['#7a5a00', '#ffd700', '#fff3a0', '#b8860b'], glow: true, glowColor: '#ffd700', sparkle: true }, '#ffd700');
+    skin('paddle', 'supernova', 'Supernova', 'mythic', { kind: 'fire', glow: true, glowColor: '#ff5500', sparkle: true }, '#ff9900');
+    skin('paddle', 'glitch', 'Glitch', 'mythic', { kind: 'glitch' }, '#00ffff');
+    // Balls
+    [['classic', 'Classic Green', '#00ff00'], ['white', 'Snowball', '#ffffff'], ['red', 'Red Dot', '#ff3b3b'],
+     ['blue', 'Blueberry', '#3b7bff'], ['yellow', 'Lemon', '#ffe23b'], ['pink', 'Gumball', '#ff6ec7']]
+      .forEach(([id, name, c]) => skin('ball', id, name, 'common', { kind: 'solid', c: [c] }));
+    skin('ball', 'sunset', 'Sunset', 'uncommon', { kind: 'grad', c: ['#ff5f6d', '#ffc371'] });
+    skin('ball', 'ocean', 'Ocean', 'uncommon', { kind: 'grad', c: ['#2193b0', '#6dd5ed'] });
+    [['tennis', 'Tennis Ball', '\u{1F3BE}', 'uncommon', '#d4ff3b'], ['basket', 'Basketball', '\u{1F3C0}', 'uncommon', '#ff8a2b'],
+     ['soccer', 'Football', '\u26BD', 'uncommon', '#ffffff'], ['baseball', 'Baseball', '\u26BE', 'uncommon', '#ffffff'],
+     ['donut', 'Donut', '\u{1F369}', 'rare', '#ff9de2'], ['earth', 'Planet Earth', '\u{1F30D}', 'rare', '#3fa9ff'],
+     ['cookie', 'Cookie', '\u{1F36A}', 'rare', '#c8893a'], ['eightball', '8-Ball', '\u{1F3B1}', 'rare', '#ffffff'],
+     ['pizza', 'Pizza', '\u{1F355}', 'rare', '#ffcc33'], ['alien', 'Space Invader', '\u{1F47E}', 'epic', '#c05cff'],
+     ['skull', 'Skull', '\u{1F480}', 'epic', '#ffffff'], ['moon', 'Full Moon', '\u{1F315}', 'epic', '#fff3a0'],
+     ['sun', 'Sunny', '\u{1F31E}', 'legendary', '#ffd700'], ['gem', 'Gem', '\u{1F48E}', 'mythic', '#7fd8ff']]
+      .forEach(([id, name, e, r, accent]) => skin('ball', id, name, r, { kind: 'emoji', e, glow: r === 'mythic', glowColor: accent }, accent));
+    skin('ball', 'fireball', 'Fireball', 'epic', { kind: 'fire', glow: true, glowColor: '#ff5500' }, '#ff7700');
+    skin('ball', 'iceball', 'Ice Cube', 'epic', { kind: 'ice', glow: true, glowColor: '#9ff0ff' }, '#bff4ff');
+    skin('ball', 'neon', 'Neon Orb', 'epic', { kind: 'neon', c: ['#2bd9ff'] });
+    skin('ball', 'rainbow', 'Rainbow', 'legendary', { kind: 'rainbow' }, '#ff00ff');
+    skin('ball', 'gold', 'Golden Ball', 'legendary', { kind: 'metal', c: ['#7a5a00', '#ffd700', '#fff3a0', '#b8860b'] }, '#ffd700');
+    skin('ball', 'galaxy', 'Galaxy', 'legendary', { kind: 'galaxy', c: ['#1a0033', '#3b0a7a', '#0a1a5c'] }, '#a070ff');
+    skin('ball', 'blackhole', 'Black Hole', 'mythic', { kind: 'galaxy', c: ['#000000', '#000000', '#000000'], glow: true, glowColor: '#ff6a00' }, '#ff6a00');
+    skin('ball', 'prism', 'Prism', 'mythic', { kind: 'rainbow', glow: true, glowColor: '#ffffff' }, '#ffffff');
+
+    const SKIN_BY_ID = {};
+    SKINS.forEach(s => { SKIN_BY_ID[s.id] = s; });
+    const DEFAULT_PADDLE = 'p:classic';
+    const DEFAULT_BALL = 'b:classic';
+    function getSkin(id, type) {
+      const s = SKIN_BY_ID[id];
+      return s && s.type === type ? s : SKIN_BY_ID[type === 'ball' ? DEFAULT_BALL : DEFAULT_PADDLE];
+    }
+
+    // ----- Save data -----
+    let save = loadSave();
+    function loadSave() {
+      let data = null;
+      try { data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+      data = data || {};
+      return {
+        coins: Number.isFinite(data.coins) ? data.coins : 250, // starter coins
+        owned: Array.isArray(data.owned) ? data.owned : [DEFAULT_PADDLE, DEFAULT_BALL],
+        eq: Object.assign({ p1: DEFAULT_PADDLE, p2: DEFAULT_PADDLE, ball: DEFAULT_BALL }, data.eq || {}),
+        daily: data.daily || ''
+      };
+    }
+    function persist() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    }
+    function owns(id) { return save.owned.includes(id); }
+    function addCoins(n) {
+      save.coins = Math.max(0, Math.floor(save.coins + n));
+      persist();
+      refreshCoins();
+    }
+    function refreshCoins() {
+      const text = save.coins.toLocaleString();
+      document.getElementById('mainCoins').textContent = text;
+      document.querySelectorAll('[data-coins]').forEach(el => { el.textContent = text; });
+      const today = new Date().toDateString();
+      const daily = document.getElementById('btnDaily');
+      daily.disabled = save.daily === today;
+      daily.textContent = save.daily === today ? 'Bonus claimed' : 'Daily bonus';
+    }
+    document.getElementById('btnDaily').addEventListener('click', () => {
+      const today = new Date().toDateString();
+      if (save.daily === today) return;
+      save.daily = today;
+      addCoins(300);
+      mainError.textContent = '';
+      document.getElementById('scoreLine').textContent = '+300 coins! Come back tomorrow for more.';
+    });
+
+    // Coins earned during a match, with a little "+N" floating above the spot
+    let floaters = [];
+    function earn(n, x, y) {
+      addCoins(n);
+      floaters.push({ text: '+' + n, x, y, life: 50 });
+    }
+
+    // ----- Skin painting -----
+    function hash(i) {
+      const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    }
+    // Paints a skin into a rect or a circle (x, y, w, h is the bounding box)
+    function paintSkin(c, sk, shape, x, y, w, h, t) {
+      const s = sk.style;
+      const long = Math.max(w, h);
+      const vertical = h >= w;
+      const path = () => {
+        c.beginPath();
+        if (shape === 'rect') c.rect(x, y, w, h);
+        else c.arc(x + w / 2, y + h / 2, w / 2, 0, Math.PI * 2);
+      };
+      const lin = (stops) => {
+        const g = vertical ? c.createLinearGradient(x, y, x, y + h) : c.createLinearGradient(x, y, x + w, y);
+        stops.forEach((col, i) => g.addColorStop(i / Math.max(1, stops.length - 1), col));
+        return g;
+      };
+      c.save();
+      if (s.glow) {
+        c.shadowColor = s.glowColor || sk.accent;
+        c.shadowBlur = 12 + 6 * Math.sin(t * 4);
+      }
+      if (s.kind === 'emoji') {
+        c.font = Math.round(h * 1.15) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(s.e, x + w / 2, y + h / 2 + h * 0.08);
+        c.restore();
+        return;
+      }
+      if (s.glow) { path(); c.fillStyle = sk.accent; c.fill(); c.shadowBlur = 0; c.shadowColor = 'transparent'; }
+      path();
+      c.clip();
+      switch (s.kind) {
+        case 'solid':
+          c.fillStyle = s.c[0];
+          c.fillRect(x, y, w, h);
+          break;
+        case 'grad':
+          c.fillStyle = lin(s.c);
+          c.fillRect(x, y, w, h);
+          break;
+        case 'rainbow': {
+          const stops = [];
+          for (let i = 0; i < 7; i++) stops.push(`hsl(${(t * 120 + i * 60) % 360},100%,55%)`);
+          c.fillStyle = lin(stops);
+          c.fillRect(x, y, w, h);
+          break;
+        }
+        case 'plasma': {
+          const stops = [];
+          for (let i = 0; i < 5; i++) stops.push(`hsl(${s.hue + 50 * Math.sin(t * 2 + i * 1.3)},100%,${50 + 12 * Math.sin(t * 3 + i)}%)`);
+          c.fillStyle = lin(stops);
+          c.fillRect(x, y, w, h);
+          break;
+        }
+        case 'stripes': {
+          c.fillStyle = s.c[0];
+          c.fillRect(x, y, w, h);
+          c.fillStyle = s.c[1];
+          const off = (t * 20) % 14;
+          for (let k = -h - 14; k < w + h; k += 14) {
+            c.beginPath();
+            c.moveTo(x + k + off, y);
+            c.lineTo(x + k + off + 7, y);
+            c.lineTo(x + k + off + 7 + h, y + h);
+            c.lineTo(x + k + off + h, y + h);
+            c.fill();
+          }
+          break;
+        }
+        case 'checker': {
+          const size = Math.max(4, Math.round(Math.min(w, h) / 3));
+          const off = Math.floor(t * 4) % 2;
+          for (let i = 0; i * size < w; i++) {
+            for (let j = 0; j * size < h; j++) {
+              c.fillStyle = s.c[(i + j + off) % 2];
+              c.fillRect(x + i * size, y + j * size, size, size);
+            }
+          }
+          break;
+        }
+        case 'pulse': {
+          const k = (Math.sin(t * 4) + 1) / 2;
+          c.fillStyle = mix(s.c[0], s.c[1], k);
+          c.fillRect(x, y, w, h);
+          break;
+        }
+        case 'fire': {
+          const g = c.createLinearGradient(x, y + h, x, y);
+          const f = 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 23);
+          g.addColorStop(0, '#ff1100');
+          g.addColorStop(Math.min(0.95, Math.max(0.05, 0.45 + f)), '#ff7700');
+          g.addColorStop(1, '#ffee55');
+          c.fillStyle = g;
+          c.fillRect(x, y, w, h);
+          for (let i = 0; i < 8; i++) {
+            const p = (t * 0.8 + hash(i)) % 1;
+            c.globalAlpha = 1 - p;
+            c.fillStyle = '#fff6a0';
+            c.beginPath();
+            c.arc(x + hash(i + 9) * w, y + h - p * h, Math.max(1, long * 0.04), 0, Math.PI * 2);
+            c.fill();
+          }
+          c.globalAlpha = 1;
+          break;
+        }
+        case 'ice': {
+          c.fillStyle = lin(['#e8fbff', '#8fe3ff', '#d4f6ff', '#6fc9ff']);
+          c.fillRect(x, y, w, h);
+          shine(c, x, y, w, h, t, 0.7);
+          c.strokeStyle = 'rgba(255,255,255,0.7)';
+          c.lineWidth = 1;
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(x + hash(i) * w, y + hash(i + 3) * h);
+            c.lineTo(x + hash(i + 5) * w, y + hash(i + 7) * h);
+            c.stroke();
+          }
+          break;
+        }
+        case 'metal':
+          c.fillStyle = lin(s.c);
+          c.fillRect(x, y, w, h);
+          shine(c, x, y, w, h, t, 0.75);
+          break;
+        case 'galaxy': {
+          c.fillStyle = lin(s.c);
+          c.fillRect(x, y, w, h);
+          const n = Math.round(w * h / 60) + 4;
+          for (let i = 0; i < n; i++) {
+            c.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + i));
+            c.fillStyle = i % 5 === 0 ? '#c9a0ff' : '#ffffff';
+            c.fillRect(x + hash(i) * w, y + ((hash(i + 50) + t * 0.05) % 1) * h, 1.5, 1.5);
+          }
+          c.globalAlpha = 1;
+          break;
+        }
+        case 'neon': {
+          c.fillStyle = '#000000';
+          c.fillRect(x, y, w, h);
+          c.shadowColor = s.c[0];
+          c.shadowBlur = 10;
+          c.strokeStyle = s.c[0];
+          c.lineWidth = Math.max(2, Math.min(w, h) * 0.22);
+          path();
+          c.stroke();
+          break;
+        }
+        case 'rain': {
+          c.fillStyle = '#001a00';
+          c.fillRect(x, y, w, h);
+          c.fillStyle = s.c[0];
+          const cols = Math.max(2, Math.round(w / 4));
+          for (let i = 0; i < cols; i++) {
+            const speed = 0.5 + hash(i);
+            for (let j = 0; j < 3; j++) {
+              const p = (t * speed * 0.6 + hash(i * 3 + j)) % 1;
+              c.globalAlpha = 0.5 + 0.5 * hash(j + i);
+              c.fillRect(x + (i * w) / cols, y + p * (h + 10) - 10, Math.max(1.5, w / cols - 1), 6);
+            }
+          }
+          c.globalAlpha = 1;
+          break;
+        }
+        case 'glitch': {
+          const frame = Math.floor(t * 12);
+          const colors = ['#00ffff', '#ff00ff', '#ffffff', '#111111', '#00ff00'];
+          const slices = 7;
+          for (let i = 0; i < slices; i++) {
+            c.fillStyle = colors[Math.floor(hash(frame * 7 + i) * colors.length)];
+            const sx = (hash(frame + i * 13) - 0.5) * w * 0.6;
+            if (vertical) c.fillRect(x + sx, y + (i * h) / slices, w, h / slices + 1);
+            else c.fillRect(x + (i * w) / slices, y + sx, w / slices + 1, h);
+          }
+          break;
+        }
+      }
+      if (s.sparkle) {
+        for (let i = 0; i < 4; i++) {
+          const p = (t * 0.7 + hash(i + 20)) % 1;
+          const r = Math.sin(p * Math.PI) * Math.max(2, long * 0.05);
+          const sx = x + hash(i + 30) * w;
+          const sy = y + hash(i + 40) * h;
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.moveTo(sx, sy - r); c.lineTo(sx + r * 0.3, sy); c.lineTo(sx, sy + r); c.lineTo(sx - r * 0.3, sy);
+          c.fill();
+          c.beginPath();
+          c.moveTo(sx - r, sy); c.lineTo(sx, sy + r * 0.3); c.lineTo(sx + r, sy); c.lineTo(sx, sy - r * 0.3);
+          c.fill();
+        }
+      }
+      c.restore();
+    }
+    function shine(c, x, y, w, h, t, alpha) {
+      const p = ((t * 0.5) % 1.6) - 0.3; // a bright band sweeps along every few seconds
+      const g = c.createLinearGradient(x, y, x + w, y + h);
+      const a = Math.max(0, Math.min(1, p - 0.12));
+      const b = Math.max(0, Math.min(1, p));
+      const d = Math.max(0, Math.min(1, p + 0.12));
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(a, 'rgba(255,255,255,0)');
+      g.addColorStop(b, `rgba(255,255,255,${alpha})`);
+      g.addColorStop(d, 'rgba(255,255,255,0)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g;
+      c.fillRect(x, y, w, h);
+    }
+    function mix(a, b, k) {
+      const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16));
+      const pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16));
+      return 'rgb(' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k)).join(',') + ')';
+    }
+    function drawPreview(cv, sk, t) {
+      const c = cv.getContext('2d');
+      c.clearRect(0, 0, cv.width, cv.height);
+      if (sk.type === 'paddle') paintSkin(c, sk, 'rect', cv.width / 2 - 10, 8, 20, cv.height - 16, t);
+      else paintSkin(c, sk, 'circle', cv.width / 2 - 20, cv.height / 2 - 20, 40, 40, t);
+    }
+    function makePreview(sk, size) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = size || 64;
+      cv.dataset.skin = sk.id;
+      drawPreview(cv, sk, 0);
+      return cv;
+    }
+    // Animate the visible previews while a menu page is open
+    function animatePreviews() {
+      if (mode === 'menu' && (!panels.shop.classList.contains('hidden') || !panels.crates.classList.contains('hidden'))) {
+        const t = performance.now() / 1000;
+        document.querySelectorAll('#shopGrid canvas, #crateResult canvas').forEach(cv => drawPreview(cv, SKIN_BY_ID[cv.dataset.skin], t));
+      }
+      requestAnimationFrame(animatePreviews);
+    }
+    requestAnimationFrame(animatePreviews);
+
+    function rarityLabel(r) {
+      const el = document.createElement('div');
+      el.className = 'rarity';
+      el.style.color = RARITIES[r].color;
+      el.textContent = RARITIES[r].name;
+      return el;
+    }
+    function button(text, onClick, extra) {
+      const b = document.createElement('button');
+      b.className = 'mini' + (extra ? ' ' + extra : '');
+      b.textContent = text;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    // ----- Skin shop -----
+    let shopTab = 'paddle';
+    let shopFilter = 'all';
+    document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
+      if (crateSpinning || casinoBusy) return;
+      showPanel('main');
+    }));
+    document.querySelectorAll('#shopTabs button').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.tab) shopTab = b.dataset.tab;
+      if (b.dataset.filter) shopFilter = b.dataset.filter;
+      renderShop();
+    }));
+    function renderShop() {
+      document.querySelectorAll('#shopTabs button').forEach(b => {
+        b.classList.toggle('on', b.dataset.tab === shopTab || b.dataset.filter === shopFilter);
+      });
+      const grid = document.getElementById('shopGrid');
+      grid.innerHTML = '';
+      const list = SKINS.filter(s => s.type === shopTab)
+        .filter(s => shopFilter === 'all' || (shopFilter === 'owned') === owns(s.id));
+      const ownedCount = SKINS.filter(s => s.type === shopTab && owns(s.id)).length;
+      const total = SKINS.filter(s => s.type === shopTab).length;
+      document.getElementById('shopCount').textContent = `(${ownedCount}/${total} collected)`;
+      for (const sk of list) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.borderColor = RARITIES[sk.rarity].color;
+        card.appendChild(makePreview(sk));
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = sk.name;
+        card.appendChild(name);
+        card.appendChild(rarityLabel(sk.rarity));
+        const btns = document.createElement('div');
+        btns.className = 'btns';
+        if (owns(sk.id)) {
+          if (sk.type === 'paddle') {
+            btns.appendChild(button('P1', () => equip('p1', sk.id), save.eq.p1 === sk.id ? 'on' : ''));
+            btns.appendChild(button('P2', () => equip('p2', sk.id), save.eq.p2 === sk.id ? 'on' : ''));
+          } else {
+            btns.appendChild(button(save.eq.ball === sk.id ? 'Equipped' : 'Equip', () => equip('ball', sk.id), save.eq.ball === sk.id ? 'on' : ''));
+          }
+        } else if (sk.rarity === 'mythic') {
+          const note = document.createElement('div');
+          note.className = 'small';
+          note.textContent = 'Crates only';
+          btns.appendChild(note);
+        } else {
+          const price = RARITIES[sk.rarity].price;
+          const b = button('Buy ' + price.toLocaleString(), () => buy(sk.id));
+          b.disabled = save.coins < price;
+          btns.appendChild(b);
+        }
+        card.appendChild(btns);
+        grid.appendChild(card);
+      }
+    }
+    function buy(id) {
+      const sk = SKIN_BY_ID[id];
+      const price = RARITIES[sk.rarity].price;
+      if (owns(id) || !price || save.coins < price) return;
+      save.owned.push(id);
+      addCoins(-price);
+      playTone(880, 0.12, 'triangle');
+      renderShop();
+    }
+    function equip(slot, id) {
+      save.eq[slot] = id;
+      persist();
+      playTone(660, 0.06, 'square');
+      renderShop();
+    }
+
+    // ----- Sounds -----
+    function playTone(freq, dur, type, vol) {
+      try {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(vol || 0.15, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    function jingle(win) {
+      const notes = win ? [523, 659, 784, 1047] : [300, 220];
+      notes.forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'triangle'), i * 110));
+    }
+
+    // ----- Crates -----
+    const CRATES = [
+      { id: 'basic', name: 'Basic Crate', price: 100, color: '#b0b0b0',
+        odds: { common: 60, uncommon: 28, rare: 10, epic: 2 } },
+      { id: 'premium', name: 'Premium Crate', price: 350, color: '#c05cff',
+        odds: { uncommon: 35, rare: 40, epic: 20, legendary: 5 } },
+      { id: 'vault', name: 'Mythic Vault', price: 1000, color: '#ff3c6e',
+        odds: { rare: 30, epic: 45, legendary: 20, mythic: 5 } }
+    ];
+    let crateSpinning = false;
+    function rollRarity(odds) {
+      const total = Object.values(odds).reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      for (const k of RARITY_ORDER) {
+        if (!odds[k]) continue;
+        if ((r -= odds[k]) < 0) return k;
+      }
+      return Object.keys(odds)[0];
+    }
+    function rollSkin(odds) {
+      const rarity = rollRarity(odds);
+      const pool = SKINS.filter(s => s.rarity === rarity && s.id !== DEFAULT_PADDLE && s.id !== DEFAULT_BALL);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    function renderCrates() {
+      const list = document.getElementById('crateList');
+      list.innerHTML = '';
+      for (const cr of CRATES) {
+        const el = document.createElement('div');
+        el.className = 'crate';
+        el.style.borderColor = cr.color;
+        const title = document.createElement('div');
+        title.className = 'title';
+        title.style.color = cr.color;
+        title.textContent = cr.name;
+        el.appendChild(title);
+        const odds = document.createElement('div');
+        odds.className = 'odds';
+        for (const r of RARITY_ORDER) {
+          if (!cr.odds[r]) continue;
+          const line = document.createElement('div');
+          line.style.color = RARITIES[r].color;
+          line.textContent = `${RARITIES[r].name}: ${cr.odds[r]}%`;
+          odds.appendChild(line);
+        }
+        el.appendChild(odds);
+        const b = button('Open for ' + cr.price.toLocaleString(), () => openCrate(cr));
+        b.disabled = crateSpinning || save.coins < cr.price;
+        el.appendChild(b);
+        list.appendChild(el);
+      }
+    }
+    function reelCard(sk) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.borderColor = RARITIES[sk.rarity].color;
+      card.appendChild(makePreview(sk, 56));
+      const name = document.createElement('div');
+      name.textContent = sk.name;
+      name.style.fontSize = '11px';
+      name.style.whiteSpace = 'nowrap';
+      name.style.overflow = 'hidden';
+      name.style.maxWidth = '90px';
+      card.appendChild(name);
+      return card;
+    }
+    function openCrate(cr) {
+      if (crateSpinning || save.coins < cr.price) return;
+      audioCtx.resume();
+      addCoins(-cr.price);
+      crateSpinning = true;
+      renderCrates();
+      const result = document.getElementById('crateResult');
+      result.textContent = 'Rolling...';
+      result.className = 'result';
+      const win = rollSkin(cr.odds);
+      const WIN_INDEX = 40;
+      const reel = document.getElementById('reel');
+      reel.innerHTML = '';
+      for (let i = 0; i < WIN_INDEX + 5; i++) reel.appendChild(reelCard(i === WIN_INDEX ? win : rollSkin(cr.odds)));
+      const reelWindow = document.getElementById('reelWindow');
+      reelWindow.classList.remove('hidden');
+      const cardW = 96 + 6;
+      const center = reelWindow.clientWidth / 2;
+      // land somewhere inside the winning card, not always dead centre
+      const target = WIN_INDEX * cardW + 8 + Math.random() * (cardW - 22) - center;
+      const duration = 5200;
+      const start = performance.now();
+      let lastCard = -1;
+      reel.style.transform = 'translateX(0px)';
+      function step(now) {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 4);
+        const pos = eased * target;
+        reel.style.transform = `translateX(${-pos}px)`;
+        const under = Math.floor((pos + center) / cardW);
+        if (under !== lastCard) { lastCard = under; playTone(1200, 0.03, 'square', 0.05); }
+        if (p < 1) requestAnimationFrame(step);
+        else finishCrate(win);
+      }
+      requestAnimationFrame(step);
+    }
+    function finishCrate(sk) {
+      crateSpinning = false;
+      const result = document.getElementById('crateResult');
+      result.innerHTML = '';
+      const r = RARITIES[sk.rarity];
+      const line = document.createElement('div');
+      line.style.color = r.color;
+      const isNew = !owns(sk.id);
+      if (!isNew) {
+        addCoins(r.refund);
+        line.textContent = `${r.name} ${sk.name}! Duplicate, sold for ${r.refund} coins.`;
+      } else {
+        save.owned.push(sk.id);
+        persist();
+        line.textContent = `You unboxed ${r.name} ${sk.name}!`;
+      }
+      result.appendChild(line);
+      jingle(isNew || ['epic', 'legendary', 'mythic'].includes(sk.rarity));
+      if (['legendary', 'mythic'].includes(sk.rarity)) {
+        for (let i = 0; i < 6; i++) setTimeout(() => playTone(800 + i * 150, 0.15, 'triangle'), 500 + i * 80);
+      }
+      renderCrates();
+    }
+
+    // ----- Casino: coin flip and slots -----
+    const betInput = document.getElementById('betInput');
+    let casinoBusy = false;
+    betInput.addEventListener('keydown', (e) => e.stopPropagation());
+    function setBet(v) {
+      let n = Math.floor(Number(v) || 0);
+      n = Math.max(1, Math.min(n, Math.max(1, save.coins)));
+      betInput.value = n;
+      return n;
+    }
+    document.querySelectorAll('[data-bet]').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.bet;
+      setBet(v === 'all' ? save.coins : v === 'half' ? save.coins / 2 : v);
+    }));
+    document.querySelectorAll('[data-game]').forEach(b => b.addEventListener('click', () => {
+      if (casinoBusy) return;
+      document.querySelectorAll('[data-game]').forEach(x => x.classList.toggle('on', x === b));
+      document.getElementById('gameFlip').classList.toggle('hidden', b.dataset.game !== 'flip');
+      document.getElementById('gameSlots').classList.toggle('hidden', b.dataset.game !== 'slots');
+      document.getElementById('casinoResult').textContent = '';
+    }));
+    function takeBet() {
+      const bet = setBet(betInput.value);
+      const result = document.getElementById('casinoResult');
+      if (save.coins < bet || save.coins <= 0) {
+        result.className = 'result lose';
+        result.textContent = 'Not enough coins. Play a match or grab the daily bonus.';
+        return 0;
+      }
+      addCoins(-bet);
+      return bet;
+    }
+    function showOutcome(payout, bet, text) {
+      const result = document.getElementById('casinoResult');
+      if (payout > 0) addCoins(payout);
+      const net = payout - bet;
+      result.className = 'result ' + (net > 0 ? 'win' : net < 0 ? 'lose' : '');
+      result.textContent = text + (net > 0 ? ` You won ${net.toLocaleString()} coins!` : net < 0 ? ` You lost ${bet.toLocaleString()}.` : ' Bet returned.');
+      jingle(net > 0);
+    }
+    function flip(call) {
+      if (casinoBusy) return;
+      audioCtx.resume();
+      const bet = takeBet();
+      if (!bet) return;
+      casinoBusy = true;
+      const coin = document.getElementById('coin');
+      coin.classList.add('spin');
+      document.getElementById('casinoResult').textContent = 'Flipping...';
+      const landed = Math.random() < 0.5 ? 'H' : 'T';
+      let ticks = 0;
+      const tick = setInterval(() => { coin.textContent = ticks++ % 2 ? 'T' : 'H'; playTone(500, 0.02, 'square', 0.04); }, 125);
+      setTimeout(() => {
+        clearInterval(tick);
+        coin.classList.remove('spin');
+        coin.textContent = landed;
+        casinoBusy = false;
+        const won = landed === call;
+        showOutcome(won ? bet * 2 : 0, bet, landed === 'H' ? 'Heads.' : 'Tails.');
+      }, 1500);
+    }
+    document.getElementById('btnHeads').addEventListener('click', () => flip('H'));
+    document.getElementById('btnTails').addEventListener('click', () => flip('T'));
+
+    const SLOT_SYMBOLS = [
+      { s: '\u{1F352}', w: 30, pay: 5 },   // cherry
+      { s: '\u{1F34B}', w: 25, pay: 5 },   // lemon
+      { s: '\u{1F514}', w: 20, pay: 8 },   // bell
+      { s: '\u2B50', w: 13, pay: 15 },     // star
+      { s: '\u{1F48E}', w: 8, pay: 30 },   // diamond
+      { s: '7', w: 4, pay: 100 }           // jackpot
+    ];
+    document.getElementById('paytable').textContent =
+      SLOT_SYMBOLS.map(x => `${x.s}${x.s}${x.s} x${x.pay}`).join('   ') + '   Any pair: bet back';
+    function slotRoll() {
+      let r = Math.random() * 100;
+      for (const x of SLOT_SYMBOLS) if ((r -= x.w) < 0) return x;
+      return SLOT_SYMBOLS[0];
+    }
+    document.getElementById('btnSpin').addEventListener('click', () => {
+      if (casinoBusy) return;
+      audioCtx.resume();
+      const bet = takeBet();
+      if (!bet) return;
+      casinoBusy = true;
+      document.getElementById('casinoResult').textContent = 'Spinning...';
+      const cells = document.querySelectorAll('#gameSlots .slot');
+      const final = [slotRoll(), slotRoll(), slotRoll()];
+      const stopAt = [900, 1400, 1900];
+      const start = performance.now();
+      const anim = setInterval(() => {
+        const now = performance.now() - start;
+        cells.forEach((cell, i) => {
+          if (now < stopAt[i]) cell.textContent = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)].s;
+          else if (cell.textContent !== final[i].s || !cell.dataset.done) {
+            cell.textContent = final[i].s;
+            if (!cell.dataset.done) playTone(300 + i * 120, 0.08, 'square', 0.08);
+            cell.dataset.done = '1';
+          }
+        });
+        if (now >= stopAt[2]) {
+          clearInterval(anim);
+          cells.forEach(c => delete c.dataset.done);
+          casinoBusy = false;
+          const [a, b, c] = final;
+          let payout = 0;
+          let text = 'No match.';
+          if (a === b && b === c) { payout = bet * a.pay; text = a.s === '7' ? 'JACKPOT!' : 'Three of a kind!'; }
+          else if (a === b || b === c || a === c) { payout = bet; text = 'A pair.'; }
+          showOutcome(payout, bet, text);
+        }
+      }, 70);
+    });
+
+    // ----- Skins used in the current match -----
+    // local: P1 left, P2 right. Online: each player brings their own paddle; the host's ball is used.
+    const matchSkins = { left: DEFAULT_PADDLE, right: DEFAULT_PADDLE, ball: DEFAULT_BALL };
+    function setMatchSkins(remote) {
+      remote = remote || {};
+      if (mode === 'local') {
+        matchSkins.left = save.eq.p1; matchSkins.right = save.eq.p2; matchSkins.ball = save.eq.ball;
+      } else if (mode === 'host') {
+        matchSkins.left = save.eq.p1; matchSkins.right = remote.p || DEFAULT_PADDLE; matchSkins.ball = save.eq.ball;
+      } else if (mode === 'guest') {
+        matchSkins.left = remote.p || DEFAULT_PADDLE; matchSkins.right = save.eq.p1; matchSkins.ball = remote.b || DEFAULT_BALL;
+      }
+    }
+
+    document.getElementById('btnShop').addEventListener('click', () => showPanel('shop'));
+    document.getElementById('btnCrates').addEventListener('click', () => {
+      document.getElementById('crateResult').textContent = '';
+      document.getElementById('reelWindow').classList.add('hidden');
+      showPanel('crates');
+    });
+    document.getElementById('btnCasino').addEventListener('click', () => showPanel('casino'));
+
     // ---------- Input ----------
     document.addEventListener('keydown', (e) => {
       const key = e.key === 'Enter' ? 'Enter' : (e.key === 'ArrowUp' || e.key === 'ArrowDown') ? e.key : e.key.toLowerCase();
       if (key in keys) keys[key] = true;
+      if (e.key === 'Escape' && mode !== 'menu') backToMenu();
       if (e.key === 'Enter' && mode === 'menu' && !panels.main.classList.contains('hidden')) {
         startLocal();
       }
@@ -545,23 +1458,28 @@
       }
 
       // Ball collision with goalkeepers
-      if (
-        (ball.x - ball.radius < goalkeeper1.x + goalkeeper1.width &&
-         ball.y > goalkeeper1.y && ball.y < goalkeeper1.y + goalkeeper1.height) ||
-        (ball.x + ball.radius > goalkeeper2.x &&
-         ball.y > goalkeeper2.y && ball.y < goalkeeper2.y + goalkeeper2.height)
-      ) {
+      const hitLeft = ball.x - ball.radius < goalkeeper1.x + goalkeeper1.width &&
+        ball.y > goalkeeper1.y && ball.y < goalkeeper1.y + goalkeeper1.height;
+      const hitRight = ball.x + ball.radius > goalkeeper2.x &&
+        ball.y > goalkeeper2.y && ball.y < goalkeeper2.y + goalkeeper2.height;
+      if (hitLeft || hitRight) {
         ball.speedX = -ball.speedX * 1.05;
         createParticles(ball.x, ball.y, 10);
+        // Each save earns a coin: both players locally, only your own keeper online
+        if (hitLeft) earn(1, ball.x + 20, ball.y);
+        else if (mode === 'local') earn(1, ball.x - 20, ball.y);
+        else pendingEvents.push(['h', 2, Math.round(ball.x - 20), Math.round(ball.y)]);
       }
 
       // Score points
       if (ball.x < 0) {
         goalkeeper2.score++;
+        if (mode === 'local') earn(5, canvas.width * 0.75, canvas.height / 2);
         scoreSound();
         resetBall();
       } else if (ball.x > canvas.width) {
         goalkeeper1.score++;
+        earn(5, canvas.width * 0.25, canvas.height / 2);
         scoreSound();
         resetBall();
       }
@@ -579,8 +1497,9 @@
     }
 
     function createParticles(x, y, count) {
+      const color = getSkin(matchSkins.ball, 'ball').accent;
       for (let i = 0; i < count; i++) {
-        particles.push(new Particle(x, y));
+        particles.push(new Particle(x, y, color));
       }
       if (mode === 'host') pendingEvents.push(['p', Math.round(x), Math.round(y), count]);
     }
@@ -618,17 +1537,11 @@
       ctx.strokeStyle = '#00ff00';
       ctx.stroke();
 
-      // Draw goalkeepers
-      ctx.fillStyle = goalkeeper1.color;
-      ctx.fillRect(goalkeeper1.x, goalkeeper1.y, goalkeeper1.width, goalkeeper1.height);
-      ctx.fillStyle = goalkeeper2.color;
-      ctx.fillRect(goalkeeper2.x, goalkeeper2.y, goalkeeper2.width, goalkeeper2.height);
-
-      // Draw ball
-      ctx.beginPath();
-      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-      ctx.fillStyle = ball.color;
-      ctx.fill();
+      // Draw goalkeepers and ball in their skins
+      const t = performance.now() / 1000;
+      paintSkin(ctx, getSkin(matchSkins.left, 'paddle'), 'rect', goalkeeper1.x, goalkeeper1.y, goalkeeper1.width, goalkeeper1.height, t);
+      paintSkin(ctx, getSkin(matchSkins.right, 'paddle'), 'rect', goalkeeper2.x, goalkeeper2.y, goalkeeper2.width, goalkeeper2.height, t);
+      paintSkin(ctx, getSkin(matchSkins.ball, 'ball'), 'circle', ball.x - ball.radius, ball.y - ball.radius, ball.radius * 2, ball.radius * 2, t);
 
       // Draw particles
       particles.forEach(p => p.draw());
@@ -640,6 +1553,25 @@
       ctx.fillText(`${mode === 'host' ? 'You' : mode === 'guest' ? 'Opponent' : 'Left'}: ${goalkeeper1.score}`, 20, 30);
       ctx.textAlign = 'right';
       ctx.fillText(`${mode === 'guest' ? 'You' : mode === 'host' ? 'Opponent' : 'Right'}: ${goalkeeper2.score}`, canvas.width - 20, 30);
+
+      // Coins and "+N" pop-ups
+      ctx.font = '16px Arial';
+      ctx.textAlign = 'center';
+      const coinText = '\u25CF ' + save.coins.toLocaleString();
+      const cw = ctx.measureText(coinText).width + 16;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(canvas.width / 2 - cw / 2, 10, cw, 26);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillText(coinText, canvas.width / 2, 29);
+      ctx.font = 'bold 16px Arial';
+      floaters = floaters.filter(f => f.life > 0);
+      for (const f of floaters) {
+        ctx.globalAlpha = f.life / 50;
+        ctx.fillText(f.text, f.x, f.y);
+        f.y -= 0.8;
+        f.life--;
+      }
+      ctx.globalAlpha = 1;
     }
 
     // Game loop
